@@ -7,7 +7,7 @@ const schema = z.object({ email: z.string().trim().email("Email invalide").max(2
 
 export async function POST(req: NextRequest) {
   const ip = clientIp(req);
-  const limitResult = rateLimit(`newsletter:${ip}`, { limit: 10, windowMs: 60 * 60_000 });
+  const limitResult = await rateLimit(`newsletter:${ip}`, { limit: 10, windowMs: 60 * 60_000 });
   if (!limitResult.allowed) {
     return NextResponse.json({ error: "Trop de tentatives. Réessayez plus tard." }, { status: 429 });
   }

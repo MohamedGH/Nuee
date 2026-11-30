@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
 
     // 2. Rate limit — 10 tentatives de paiement par IP / 10 minutes.
     const ip = clientIp(req);
-    const limitResult = rateLimit(`checkout:${ip}`, { limit: 10, windowMs: 10 * 60_000 });
+    const limitResult = await rateLimit(`checkout:${ip}`, { limit: 10, windowMs: 10 * 60_000 });
     if (!limitResult.allowed) {
       return NextResponse.json(
         { error: "Trop de tentatives. Réessayez dans quelques minutes." },

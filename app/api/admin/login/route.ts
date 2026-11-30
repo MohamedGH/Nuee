@@ -17,7 +17,7 @@ export async function POST(req: NextRequest) {
   // Limite volontairement basse : c'est la seule porte d'entrée à protéger
   // contre le bruteforce.
   const ip = clientIp(req);
-  const limitResult = rateLimit(`admin-login:${ip}`, { limit: 8, windowMs: 15 * 60_000 });
+  const limitResult = await rateLimit(`admin-login:${ip}`, { limit: 8, windowMs: 15 * 60_000 });
   if (!limitResult.allowed) {
     return NextResponse.json(
       { error: "Trop de tentatives. Réessayez dans quelques minutes." },

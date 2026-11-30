@@ -7,7 +7,7 @@ const schema = z.object({ session_id: z.string().trim().min(1).max(200) });
 
 export async function GET(req: NextRequest) {
   const ip = clientIp(req);
-  const limitResult = rateLimit(`order-by-session:${ip}`, { limit: 20, windowMs: 10 * 60_000 });
+  const limitResult = await rateLimit(`order-by-session:${ip}`, { limit: 20, windowMs: 10 * 60_000 });
   if (!limitResult.allowed) {
     return NextResponse.json({ error: "Trop de tentatives." }, { status: 429 });
   }

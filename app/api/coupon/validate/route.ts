@@ -5,7 +5,7 @@ import { rateLimit, clientIp } from "@/lib/rateLimit";
 
 export async function POST(req: NextRequest) {
   const ip = clientIp(req);
-  const limitResult = rateLimit(`coupon:${ip}`, { limit: 20, windowMs: 10 * 60_000 });
+  const limitResult = await rateLimit(`coupon:${ip}`, { limit: 20, windowMs: 10 * 60_000 });
   if (!limitResult.allowed) {
     return NextResponse.json(
       { valid: false, reason: "Trop de tentatives. Réessayez plus tard." },

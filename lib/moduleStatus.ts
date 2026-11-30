@@ -1,6 +1,7 @@
 import { env } from "@/lib/env";
 import { experiments } from "@/lib/experiments";
 import { getSocialPlatforms } from "@/lib/social";
+import { isSharedRateLimitConfigured } from "@/lib/rateLimit";
 
 export type ModuleStatus = {
   name: string;
@@ -78,6 +79,15 @@ export function getModuleStatuses(): ModuleStatus[] {
               .map((e) => e.key)
               .join(", ")}.`
           : "Aucune expérience active — tous les visiteurs reçoivent le témoin.",
+    },
+    {
+      name: "Limitation de débit partagée (multi-instances)",
+      active: isSharedRateLimitConfigured,
+      description:
+        "Compteurs de limitation (connexion admin, paiement, avis…) partagés entre toutes les instances du serveur via Redis.",
+      detail: isSharedRateLimitConfigured
+        ? "Redis configuré — repli automatique sur la mémoire locale s'il est indisponible."
+        : "Non configuré : compteurs en mémoire, par instance. Sans effet avec une seule instance ; avec N instances, la limite effective est N× la valeur déclarée.",
     },
     {
       name: "Espace administrateur",

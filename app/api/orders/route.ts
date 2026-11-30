@@ -9,7 +9,7 @@ export async function GET(req: NextRequest) {
   const ip = clientIp(req);
   // Limite basse : cette route permet de tester des adresses email, donc
   // on la protège plus strictement que les autres endpoints publics.
-  const limitResult = rateLimit(`orders:${ip}`, { limit: 8, windowMs: 10 * 60_000 });
+  const limitResult = await rateLimit(`orders:${ip}`, { limit: 8, windowMs: 10 * 60_000 });
   if (!limitResult.allowed) {
     return NextResponse.json(
       { error: "Trop de tentatives. Réessayez dans quelques minutes." },

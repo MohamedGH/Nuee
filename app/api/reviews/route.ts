@@ -5,7 +5,7 @@ import { rateLimit, clientIp } from "@/lib/rateLimit";
 
 export async function POST(req: NextRequest) {
   const ip = clientIp(req);
-  const limitResult = rateLimit(`review:${ip}`, { limit: 5, windowMs: 60 * 60_000 });
+  const limitResult = await rateLimit(`review:${ip}`, { limit: 5, windowMs: 60 * 60_000 });
   if (!limitResult.allowed) {
     return NextResponse.json(
       { error: "Trop d'avis envoyés récemment. Réessayez plus tard." },

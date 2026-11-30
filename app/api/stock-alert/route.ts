@@ -5,7 +5,7 @@ import { rateLimit, clientIp } from "@/lib/rateLimit";
 
 export async function POST(req: NextRequest) {
   const ip = clientIp(req);
-  const limitResult = rateLimit(`stock-alert:${ip}`, { limit: 15, windowMs: 60 * 60_000 });
+  const limitResult = await rateLimit(`stock-alert:${ip}`, { limit: 15, windowMs: 60 * 60_000 });
   if (!limitResult.allowed) {
     return NextResponse.json(
       { error: "Trop de demandes. Réessayez plus tard." },
