@@ -69,10 +69,12 @@ en production réelle avec de vrais paiements.
   chaîne libre.
 
 **Abus / déni de service**
-- Rate limiting par IP sur `/api/checkout` (10 tentatives / 10 min,
-  `lib/rateLimit.ts`). En mémoire ici (suffisant pour une instance unique) —
-  à remplacer par un store partagé (Upstash Redis, Vercel KV) en
-  multi-instance.
+- Rate limiting par IP sur les 8 routes sensibles (checkout, connexion admin,
+  avis, coupons, newsletter, suivi de commande…, `lib/rateLimit.ts`). En
+  mémoire PAR INSTANCE par défaut : avec N instances la limite effective est
+  N× celle déclarée. Configurer `UPSTASH_REDIS_REST_URL`/`_TOKEN` pour
+  partager les compteurs ; si Redis est indisponible, repli sur la mémoire
+  locale (limite par instance, jamais de blocage du trafic).
 
 **Réseau / navigateur**
 - Content-Security-Policy stricte basée sur un nonce généré par requête
@@ -101,7 +103,8 @@ en production réelle avec de vrais paiements.
   premier accès est déjà en HTTPS.
 - **Base de données** : passer de SQLite à Postgres managé (connexions
   chiffrées, sauvegardes, accès réseau restreint).
-- **Rate limiting distribué** si déploiement multi-instance.
+- **Rate limiting distribué** si déploiement multi-instance : disponible
+  (Upstash, voir README « Haute disponibilité »), à configurer.
 - **Journalisation/alerting** des événements `survente détectée` et des
   webhooks rejetés (actuellement seulement `console.warn`/`console.error`).
 - **Compte Stripe en mode live** avec clés restreintes (Restricted Keys)

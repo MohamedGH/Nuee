@@ -117,7 +117,7 @@ npm run test:watch
 Vitest, environnement Node (pas de rendu de composants — la logique
 métier pure : A/B testing, calcul de livraison, signaux de
 confidentialité GPC/DNT, résolution de coupons avec Prisma mocké).
-49 tests sur 6 fichiers à ce jour (`lib/*.test.ts`).
+144 tests sur 13 fichiers à ce jour (`lib/*.test.ts`).
 
 ## Analytique
 
@@ -168,16 +168,20 @@ script qui peut être bloqué ou d'un onglet fermé avant l'envoi. Le flux :
 
 Événements e-commerce suivis (GA4) : `view_item`, `search`, `select_item`,
 `view_item_list`, `add_to_cart`, `remove_from_cart`, `add_to_wishlist`,
-`filter_products`, `begin_checkout`, `purchase` (avec valeur, réduction,
-frais de port et articles) — de quoi reconstituer le tunnel de conversion
-complet.
+`filter_products`, `scroll_depth` (paliers 25/50/75/100 % sur les fiches
+produit, segmentable par produit), `begin_checkout`, `purchase` (avec
+valeur, réduction, frais de port et articles) — de quoi reconstituer le
+tunnel de conversion complet. Une page qui tient dans l'écran ne déclenche
+aucun palier de défilement (rien à défiler = aucun signal d'engagement).
 
 **Recommandations personnalisées** — indépendantes de GA (dont les données
 ne sont pas relisibles depuis l'app) : `components/RecommendedForYou.tsx`
-calcule, entièrement côté client à partir des favoris et des pièces
-consultées récemment (déjà stockés en local), la catégorie la plus
-représentée pour ce visiteur, puis affiche d'autres pièces de cette
-catégorie sur l'accueil et le catalogue. Aucun signal ⇒ aucune section
+classe, entièrement côté client, les catégories d'après les pièces
+consultées (pondérées par récence : la dernière vue compte plus que la
+plus ancienne) et les favoris (poids fixe plus fort), puis répartit 4
+emplacements entre les DEUX meilleures catégories, proportionnellement au
+score. Les pièces déjà vues ou déjà au panier ne sont jamais recommandées.
+Logique pure dans `lib/recommendations.ts`. Aucun signal ⇒ aucune section
 affichée (pas de recommandation générique pour un premier visiteur).
 
 ## Espace administrateur
@@ -324,6 +328,41 @@ flowchart TD
 - `app/error.tsx` et `app/global-error.tsx` : page d'erreur à l'identité
   du site plutôt que la page Next.js générique par défaut si un
   composant plante.
+
+## Haute disponibilité (serveur)
+
+**Ce que le code apporte**
+- `GET /api/health` — liveness : le processus répond. Volontairement sans
+  dépendance (si elle échouait parce que la base est lente, un orchestrateur
+  redémarrerait en boucle des instances saines).
+- `GET /api/ready` — readiness : la base répond en moins de 2 s, sinon `503`.
+  À pointer depuis le load balancer pour retirer une instance dégradée du
+  trafic sans la redémarrer. Le rapport n'expose jamais le texte des erreurs.
+- Délais bornés sur les appels sortants (`lib/withTimeout.ts`) : l'envoi GA4
+  du webhook Stripe est limité à 3 s avec annulation réelle de la requête —
+  un Google lent ne retarde plus la réponse à Stripe.
+- Limitation de débit partagée entre instances (optionnelle,
+  `UPSTASH_REDIS_REST_URL` / `_TOKEN`). Sans elle les compteurs sont **par
+  instance** : avec N instances, la limite effective est N× celle déclarée
+  (la connexion admin à 8 tentatives devient 8×N). Si Redis est injoignable
+  ou lent (> 500 ms), repli automatique sur la mémoire locale : la limite
+  redevient par instance mais le trafic n'est jamais bloqué.
+- Déjà sans état côté serveur : la session admin est signée (HMAC), aucune
+  instance ne détient de session ; panier et favoris vivent dans le
+  navigateur ; le webhook Stripe est idempotent (statut + `gaPurchaseSent`).
+
+**Ce que le code ne peut PAS résoudre (infrastructure)**
+- **SQLite est un seul fichier** : pas de réplication, et deux instances sur
+  deux machines n'ont pas la même base. C'est le vrai point bloquant. Il
+  faut une base managée (Postgres : Neon, Supabase, RDS Multi-AZ) — changer
+  `provider` dans `prisma/schema.prisma`, `DATABASE_URL`, relancer les
+  migrations. La sonde `/api/ready` fonctionne telle quelle avec Postgres.
+- Au moins 2 instances derrière un load balancer, déploiement sans
+  interruption, sauvegardes avec restauration **testée**, alerte sur
+  `/api/ready` : hors du dépôt.
+- **Non testé en conditions réelles** : ni multi-instances, ni panne de
+  base, ni panne Redis. Ces comportements sont couverts par des tests
+  unitaires (délais, repli, sondes), pas par une vraie panne.
 
 ## Passer en production
 
